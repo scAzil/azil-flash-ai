@@ -19,3 +19,10 @@
 !/tools/make_profile.py
 !/benchmarks/
 !/benchmarks/summary.json
+!/patches/03-demand-cache.patch
+!/tests/cache_v07.cpp
+!/src/benchmark_v07.cpp
+!/tests/read_policy.cpp
+!/tools/admission.py
+!/benchmarks/v07.json
+!/tools/check_ab.py

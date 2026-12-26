@@ -1,0 +1,198 @@
+{
+  "version": "0.7",
+  "platform": "Windows x64 / RTX 4060 Ti 16 GB / RAM 32 GB / NVMe",
+  "engine": "b13709",
+  "model": "DeepSeek V4 Flash Q2_K_S",
+  "A": "v0.6 static",
+  "B": "v0.7 dynamic",
+  "reader": {
+    "workers": 8,
+    "window": 16,
+    "chunk_MiB": 3
+  },
+  "units": "first, second, story, math and wall in seconds. direct, served and ram in MiB. admission counters in slices.",
+  "calibration": {
+    "traces": 3,
+    "prior": 3,
+    "threshold": 1,
+    "capacity_experts": 864,
+    "static_reads": 29695,
+    "dynamic_reads": 27546,
+    "unit": "whole experts"
+  },
+  "physical_device_reads": null,
+  "speculative_expert_reads": 0,
+  "note": "Limited single-machine test. Static and dynamic both use demand reads. Engine byte counters exclude physical disk overhead.",
+  "runs": [
+    {
+      "loads": 1,
+      "arms": "ABBA",
+      "prompts_per_arm": 2,
+      "decode_steps_per_prompt": 48,
+      "token_ids_equal": true,
+      "routes_equal": true,
+      "elapsed_s": 369.719,
+      "rows": [
+        {
+          "arm": "A",
+          "first": 14.7234,
+          "second": 14.0156,
+          "story": 32.2815,
+          "math": 31.7101,
+          "wall": 92.7317,
+          "direct": 100099.12,
+          "served": 13104.0,
+          "ram": 6804.0,
+          "misses": 14375.0,
+          "pieces": 38133
+        },
+        {
+          "arm": "B",
+          "first": 13.6902,
+          "second": 13.5023,
+          "story": 29.5385,
+          "math": 33.0896,
+          "wall": 89.8218,
+          "direct": 96295.5,
+          "served": 16907.62,
+          "ram": 6804.0,
+          "misses": 14375.0,
+          "pieces": 36684,
+          "admitted": 6273,
+          "reused": 3148,
+          "replaced": 3681,
+          "bypass": 30411
+        },
+        {
+          "arm": "B",
+          "first": 13.8825,
+          "second": 13.3962,
+          "story": 29.6351,
+          "math": 31.4558,
+          "wall": 88.3706,
+          "direct": 96295.5,
+          "served": 16907.62,
+          "ram": 6804.0,
+          "misses": 14375.0,
+          "pieces": 36684,
+          "admitted": 6273,
+          "reused": 3148,
+          "replaced": 3681,
+          "bypass": 30411
+        },
+        {
+          "arm": "A",
+          "first": 14.2145,
+          "second": 13.5197,
+          "story": 30.8834,
+          "math": 31.2333,
+          "wall": 89.8517,
+          "direct": 100099.12,
+          "served": 13104.0,
+          "ram": 6804.0,
+          "misses": 14375.0,
+          "pieces": 38133
+        }
+      ],
+      "change_percent": {
+        "direct": -3.8,
+        "tps": 1.931,
+        "wall": -2.405,
+        "median_block": -4.828,
+        "first": -4.718
+      }
+    },
+    {
+      "loads": 1,
+      "arms": "BAAB",
+      "prompts_per_arm": 2,
+      "decode_steps_per_prompt": 96,
+      "token_ids_equal": true,
+      "routes_equal": true,
+      "elapsed_s": 635.046,
+      "rows": [
+        {
+          "arm": "B",
+          "first": 15.0604,
+          "second": 14.0989,
+          "story": 58.8728,
+          "math": 65.6066,
+          "wall": 153.6409,
+          "direct": 162130.5,
+          "served": 31366.12,
+          "ram": 6804.0,
+          "misses": 24571.0,
+          "pieces": 61764,
+          "admitted": 7413,
+          "reused": 3826,
+          "replaced": 4821,
+          "bypass": 54351
+        },
+        {
+          "arm": "A",
+          "first": 14.1675,
+          "second": 13.543,
+          "story": 66.0708,
+          "math": 64.9612,
+          "wall": 158.7448,
+          "direct": 167832.0,
+          "served": 25664.62,
+          "ram": 7056.0,
+          "misses": 24571.0,
+          "pieces": 63936
+        },
+        {
+          "arm": "A",
+          "first": 14.1448,
+          "second": 13.443,
+          "story": 65.8195,
+          "math": 65.1006,
+          "wall": 158.5101,
+          "direct": 167832.0,
+          "served": 25664.62,
+          "ram": 7056.0,
+          "misses": 24571.0,
+          "pieces": 63936
+        },
+        {
+          "arm": "B",
+          "first": 13.8603,
+          "second": 14.2418,
+          "story": 60.4074,
+          "math": 66.7389,
+          "wall": 155.2507,
+          "direct": 162130.5,
+          "served": 31366.12,
+          "ram": 6804.0,
+          "misses": 24571.0,
+          "pieces": 61764,
+          "admitted": 7413,
+          "reused": 3826,
+          "replaced": 4821,
+          "bypass": 54351
+        }
+      ],
+      "change_percent": {
+        "direct": -3.397,
+        "tps": 4.104,
+        "wall": -2.636,
+        "median_block": -7.936,
+        "first": 2.149
+      }
+    }
+  ],
+  "counterfactual": {
+    "method": "previous same-layer selection absent from GPU before next visit; host cache not considered",
+    "candidates_and_matches": [
+      [
+        3395,
+        875
+      ],
+      [
+        3361,
+        862
+      ]
+    ],
+    "scope": "one trace per run"
+  }
+}

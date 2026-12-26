@@ -32,7 +32,7 @@ def misses(api, path):
     for layer, n, ids in records:
         if layer not in group.layers or n != used or any(not 0 <= e < 256 for e in ids):
             raise ValueError("Invalid routing record")
-        for expert in set(ids):
+        for expert in sorted(set(ids)):
             if cache.slot_map[layer][expert] >= slots:
                 yield layer * 256 + expert
         cache.plan(layer, ids, n, 0, lambda _: 0)

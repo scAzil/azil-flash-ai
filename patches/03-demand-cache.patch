@@ -1,0 +1,394 @@
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -14,6 +14,37 @@
+ #include <algorithm>
+ #include <array>
+ #include <atomic>
++#include <set>
++#include <tuple>
++#include "az_read_policy.h"
++#include <chrono>
++// Single-process diagnostic harness. Snapshot and clear at synchronized decode boundaries.
++#ifdef AZIL_TIMING
++namespace {
++using AzClock = std::chrono::steady_clock;
++std::atomic<uint64_t> az_us[8]{};
++uint64_t az_duration(AzClock::time_point t) {
++    return std::chrono::duration_cast<std::chrono::microseconds>(AzClock::now()-t).count();
++}
++void az_record(AzClock::time_point t, size_t n) {
++    const auto dt = az_duration(t);
++    az_us[0].fetch_add(n);
++    az_us[1].fetch_add(1);
++    az_us[2].fetch_add(dt);
++    auto peak = az_us[3].load();
++    while (peak < dt && !az_us[3].compare_exchange_weak(peak,dt)) {}
++    if (dt >= 10000) az_us[4].fetch_add(1);
++}
++}
++extern "C" __declspec(dllexport) void az_snapshot(uint64_t * dest) {
++    for (int i=0; i<8; ++i) dest[i]=az_us[i].exchange(0);
++}
++#define AZ_START(x) auto x = AzClock::now()
++#define AZ_END(x,i) az_us[i].fetch_add(az_duration(x))
++#else
++#define AZ_START(x) ((void)0)
++#define AZ_END(x,i) ((void)0)
++#endif
+ #include <cerrno>
+ #include <cmath>
+ #include <condition_variable>
+@@ -155,8 +186,12 @@
+         return std::min(n_class - 1, (int) std::log2(x));
+     }
+ 
++    // Prefer GPU residency for experts without a packed host copy.
++    std::vector<uint8_t> azil_disk_bonus;
+     int class_of(int32_t key) const {
+-        return class_of_crf(crf[key]);
++        const int cls = class_of_crf(crf[key]);
++        return (size_t) key < azil_disk_bonus.size() ?
++            std::min(n_class - 1, cls + azil_disk_bonus[key]) : cls;
+     }
+ 
+     // the decay of a CRF after d tokens
+@@ -540,9 +575,10 @@
+         uint8_t * save = nullptr;
+     };
+ 
+-    static constexpr int32_t n_threads = 8;
+-    static constexpr size_t  slot_size = 2ull*1024*1024; // per read
+-    static constexpr int32_t n_slots   = 4*n_threads;    // per device, so that the reads run ahead of the uploads
++    az_read_policy policy{std::getenv("AZIL_READ_POLICY")};
++    const int32_t n_threads = policy.workers;
++    const size_t slot_size = policy.capacity;
++    const int32_t n_slots = policy.slots;
+ 
+ #ifdef _WIN32
+     using native_file = HANDLE; // opened for overlapped I/O, so that the reads of the threads run concurrently
+@@ -600,6 +636,8 @@
+     std::vector<uint8_t> state; // of each piece: 0 = pending, 1 = read, 2 = failed
+     size_t n_ready = 0;
+     size_t n_taken = 0;
++    size_t az_active = 0, az_peak = 0, az_small_peak = 0, az_reduced_bytes = 0;
++    bool az_small = false;
+     bool   stop    = false;
+ 
+     moe_cache_reader(const llama_model & model, const std::vector<ggml_backend_t> & backends) {
+@@ -616,7 +654,7 @@
+             const size_t align  = f->read_alignment();
+             const bool   direct = f->has_direct_io();
+ #endif
+-            if (!direct || f->size() != m.size || align == 0 || (align & (align - 1)) != 0 || align > slot_size) {
++            if (!direct || f->size() != m.size || align == 0 || (align & (align - 1)) != 0 || align > az_read_policy::MiB) {
+                 LLAMA_LOG_WARN("%s: no direct I/O for %s, its experts are read through mmap\n", __func__, m.path.c_str());
+                 continue;
+             }
+@@ -662,6 +700,7 @@
+                 st.slots.push_back({ base + i*slot_size, ggml_backend_event_new(dev), false });
+             }
+         }
++        LLAMA_LOG_INFO("AZ06 policy=%d workers=%d window=%zu chunk=%zu slots=%d\n",policy.id,n_threads,policy.window,policy.chunk,n_slots);
+         for (int32_t i = 0; i < n_threads; ++i) {
+             workers.emplace_back([this] { worker(); });
+         }
+@@ -683,6 +722,12 @@
+         for (auto & t : workers) {
+             t.join();
+         }
++        if (!az_tensors.empty()) {
++            LLAMA_LOG_INFO("AZ07 calls=%llu admitted=%llu reused=%llu replaced=%llu bypass=%llu resident=%zu\n",
++                (unsigned long long)az_tick,(unsigned long long)az_admitted,(unsigned long long)az_used,
++                (unsigned long long)az_replaced,(unsigned long long)az_bypass,ready.size());
++        }
++        LLAMA_LOG_INFO("AZ06 peak=%zu reduced_peak=%zu reduced_bytes=%zu switches=%u\n",az_peak,az_small_peak,az_reduced_bytes,policy.changes);
+         // the backends may already be freed, the events belong to the devices
+         for (auto & [backend, st] : stages) {
+             for (slot & s : st.slots) {
+@@ -764,10 +809,18 @@
+                 return;
+             }
+             const size_t i = n_taken++;
++            ++az_active;
++            auto & peak = az_small ? az_small_peak : az_peak;
++            peak = std::max(peak, az_active);
+             const piece p = pieces[i];
+             lock.unlock();
++            AZ_START(read_start);
+             const bool res = read_piece(p);
++#ifdef AZIL_TIMING
++            if (res) az_record(read_start, p.n);
++#endif
+             lock.lock();
++            --az_active;
+             state[i] = res ? 1 : 2;
+             cv_done.notify_all();
+         }
+@@ -803,9 +856,91 @@
+         return base + (reserved++ % per_slab)*slice;
+     }
+ 
++    // AZiL v0.7: demand-only admission. Independent immutable slices, one device.
++    std::map<uintptr_t, uintptr_t> az_tensors;
++    struct az_entry {
++        uint64_t count=0, stamp=0;
++        bool reused=false;
++    };
++    std::unordered_map<uintptr_t, az_entry> az_history;
++    using az_rank=std::tuple<uint64_t,uint64_t,uintptr_t>;
++    std::set<az_rank> az_residents;
++    uint64_t az_tick=0, az_replaced=0, az_bypass=0, az_used=0, az_admitted=0;
++    size_t az_limit=864*3;
++    void az_dynamic(ggml_backend_t backend, const std::vector<range> & ranges) {
++        std::vector<range> pending;
++        std::unordered_set<uintptr_t> inflight;
++        bool recycle=false;
++        for (const range & r : ranges) {
++            const uintptr_t start=(uintptr_t) r.src;
++            const auto next=az_tensors.upper_bound(start);
++            if (next==az_tensors.begin() || start>=std::prev(next)->second ||
++                    r.size>std::prev(next)->second-start ||
++                    (start-std::prev(next)->first)%slice || r.size%slice) {
++                pending.push_back(r);
++                continue;
++            }
++            for (size_t delta=0;delta<r.size;delta+=slice) {
++                const uintptr_t key=start+delta;
++                const auto it=azil_hot.upper_bound(key);
++                const uint64_t prior=(it!=azil_hot.begin() && key<std::prev(it)->second) ? 3 : 0;
++                auto & e=az_history[key];
++                auto hit=ready.find(key);
++                if (hit!=ready.end()) {
++                    az_residents.erase(az_rank{e.count+prior,e.stamp,key});
++                }
++                ++e.count;
++                e.stamp=++az_tick;
++                const uint64_t score=e.count+prior;
++                if (hit!=ready.end()) {
++                    if (!e.reused) ++az_used;
++                    e.reused=true;
++                    az_residents.emplace(score,e.stamp,key);
++                    ggml_backend_tensor_set_async(backend,r.dst,hit->second,r.offs+delta,slice);
++                    azil_saved+=slice;
++                    continue;
++                }
++                uint8_t *save=nullptr;
++                if (inflight.emplace(key).second && find(r.src+delta,slice)) {
++                    if (reserved<az_limit && !alloc_failed) save=reserve_slice(backend);
++                    if (!save && !az_residents.empty() && score>std::get<0>(*az_residents.begin())) {
++                        const auto old=std::get<2>(*az_residents.begin());
++                        save=ready.at(old);
++                        ready.erase(old);
++                        az_residents.erase(az_residents.begin());
++                        ++az_replaced;
++                        recycle=true;
++                    }
++                }
++                if (!save) ++az_bypass;
++                pending.push_back({r.dst,r.offs+delta,r.src+delta,slice,save});
++            }
++        }
++        if (pending.empty()) return;
++        // All previously issued copies must have finished before overwriting a victim.
++        if (recycle) ggml_backend_synchronize(backend);
++        upload(backend,pending);
++        if (!ok) return;
++        for (const auto & r : pending) {
++            if (!r.save) continue;
++            const uintptr_t key=(uintptr_t)r.src;
++            if (!ready.emplace(key,r.save).second) continue;
++            auto & e=az_history.at(key);
++            const auto it=azil_hot.upper_bound(key);
++            const uint64_t prior=(it!=azil_hot.begin() && key<std::prev(it)->second) ? 3 : 0;
++            e.reused=false;
++            az_residents.emplace(e.count+prior,e.stamp,key);
++            ++az_admitted;
++        }
++    }
++
+     void packed_upload(ggml_backend_t backend, const std::vector<range> & ranges) {
+         if (!ok || !stages.count(backend)) {
+             upload(backend, ranges);
++            return;
++        }
++        if (!az_tensors.empty()) {
++            az_dynamic(backend,ranges);
+             return;
+         }
+         std::vector<range> pending;
+@@ -894,6 +1029,8 @@
+         }
+         stage & st = it->second;
+ 
++        const size_t before_bytes = bytes;
++        const auto read_begin = policy.id==7 ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+         // the workers are idle between uploads
+         pieces.clear();
+         for (const range & r : ranges) {
+@@ -905,7 +1042,7 @@
+             for (size_t done = 0; done < r.size; ) {
+                 const size_t offs   = (r.src - f->addr) + done;
+                 const size_t skew   = offs & (f->align - 1);
+-                const size_t n      = std::min(r.size - done, slot_size - skew);
++                const size_t n      = std::min(r.size - done, policy.chunk - skew);
+                 const size_t n_read = GGML_PAD(skew + n, f->align);
+                 const size_t start  = offs - skew;
+                 pieces.push_back({ f->fd, start, n_read, std::min(n_read, f->size - start), f->align, nullptr, r.dst, r.offs + done, r.src + done, skew, n, r.save ? r.save + done : nullptr });
+@@ -914,6 +1051,7 @@
+         }
+         {
+             std::lock_guard<std::mutex> lock(mutex);
++            az_small = policy.reduced;
+             state.assign(pieces.size(), 0);
+             n_ready = 0;
+             n_taken = 0;
+@@ -922,14 +1060,16 @@
+         // keep up to n_slots reads in flight, a slot is reused once the upload from it is done
+         size_t n_disp = 0;
+         for (size_t i = 0; i < pieces.size(); ++i) {
+-            while (ok && n_disp < pieces.size() && n_disp < i + st.slots.size()) {
++            while (ok && n_disp < pieces.size() && n_disp < i + policy.window) {
+                 slot & s = st.slots[(st.next + n_disp) % st.slots.size()];
+                 if (s.busy) {
++                    AZ_START(gpu);
+                     if (s.event) {
+                         ggml_backend_event_synchronize(s.event);
+                     } else {
+                         ggml_backend_synchronize(backend);
+                     }
++                    AZ_END(gpu,6);
+                     s.busy = false;
+                 }
+                 pieces[n_disp].buf = s.data;
+@@ -943,7 +1083,9 @@
+             const piece & p = pieces[i];
+             if (p.buf != nullptr) {
+                 std::unique_lock<std::mutex> lock(mutex);
++                AZ_START(io);
+                 cv_done.wait(lock, [&] { return state[i] != 0; });
++                AZ_END(io,5);
+                 if (state[i] == 2 && ok) {
+                     LLAMA_LOG_WARN("%s: direct I/O read failed, reading the experts through mmap from now on\n", __func__);
+                     ok = false;
+@@ -953,7 +1095,9 @@
+                 if (p.save) {
+                     memcpy(p.save, p.buf + p.skew, p.n);
+                 }
++                AZ_START(upload_start);
+                 ggml_backend_tensor_set_async(backend, p.dst, p.buf + p.skew, p.dst_offs, p.n);
++                AZ_END(upload_start,7);
+                 slot & s = st.slots[(st.next + i) % st.slots.size()];
+                 if (s.event) {
+                     ggml_backend_event_record(s.event, backend);
+@@ -966,6 +1110,14 @@
+         }
+ 
+         st.next = (st.next + n_disp) % st.slots.size();
++        if (policy.id==7 && ok && bytes>before_bytes) {
++            const auto us=std::chrono::duration_cast<std::chrono::microseconds>(
++                std::chrono::steady_clock::now()-read_begin).count();
++            if (policy.reduced) az_reduced_bytes += bytes-before_bytes;
++            if (policy.observe(bytes-before_bytes, us)) {
++                LLAMA_LOG_INFO("AZ06 switch at=%zu window=%zu chunk=%zu\n",bytes,policy.window,policy.chunk);
++            }
++        }
+     }
+ };
+ 
+@@ -994,6 +1146,7 @@
+     std::unordered_set<const void *> ptrs;
+ 
+     std::map<uintptr_t, uintptr_t> azil_hot;
++    std::vector<uint8_t> disk_bonus;
+     size_t azil_budget = 0;
+     moe_cache_pins() = default;
+     moe_cache_pins(const moe_cache_pins &) = delete;
+@@ -1174,6 +1327,13 @@
+             if (valid && policy && strcmp(policy, "1") == 0) {
+                 for (const auto & r : runs) {
+                     azil_hot.emplace((uintptr_t)r.first, (uintptr_t)r.first+r.second);
++                }
++                const char * bias = std::getenv("AZIL_DISK_BONUS");
++                if (bias && bias[0] >= '1' && bias[0] <= '7' && !bias[1]) {
++                    disk_bonus.resize(hot.size());
++                    for (size_t i = 0; i < hot.size(); ++i) {
++                        disk_bonus[i] = hot[i] ? 0 : bias[0] - '0';
++                    }
+                 }
+                 azil_budget = bytes;
+                 tab.total_bytes += bytes;
+@@ -1919,8 +2079,23 @@
+                     reader = std::make_unique<moe_cache_reader>(model, cache_backends);
+                     reader->azil_hot = pins.azil_hot;
+                     reader->packed = pins.azil_budget != 0;
++                    const char * dynamic = std::getenv("AZIL_DYNAMIC");
++                    if (dynamic && !std::strcmp(dynamic,"1") && reader->packed &&
++                            reader->stages.size()==1 && groups.size()==1 &&
++                            groups.front().layers.size()==43 && groups.front().n_slots==796 &&
++                            azil_layer_by_ptr.size()==129 && pins.disk_bonus.empty()) {
++                        for (const auto & t : azil_layer_by_ptr) {
++                            const uintptr_t start=(uintptr_t)t.first;
++                            reader->az_tensors.emplace(start,start+256*reader->slice);
++                        }
++                        LLAMA_LOG_INFO("AZ07 demand only cap=2592 prior=3\n");
++                    }
+                     if (reader->stages.empty()) {
+                         reader.reset();
++                    } else if (!pins.disk_bonus.empty() && groups.size() == 1 &&
++                               groups.front().layers.size() == 43 && groups.front().n_slots == 796) {
++                        groups.front().lru.azil_disk_bonus = pins.disk_bonus;
++                        LLAMA_LOG_INFO("AZiL v0.4: disk bonus active\n");
+                     }
+                 }
+             }
+--- /dev/null
++++ b/src/az_read_policy.h
+@@ -0,0 +1,48 @@
++#pragma once
++#include <cstdint>
++#include <cstdlib>
++#include <algorithm>
++#include <chrono>
++struct az_read_policy {
++    static constexpr size_t MiB=1048576;
++    int id=0, workers=8, slots=32;
++    size_t capacity=2*MiB, chunk=2*MiB, window=32;
++    size_t volume=0;
++    uint64_t micros=0;
++    unsigned low=0, high=0, changes=0;
++    bool reduced=false;
++
++    explicit az_read_policy(const char *s) {
++        if (s && s[0]>='0' && s[0]<='7' && !s[1]) id=s[0]-'0';
++        if (id==1) workers=2;
++        if (id==2) workers=4;
++        if (id==3) window=4;
++        if (id==4) chunk=MiB;
++        if (id==6) window=16;
++        if (id==5 || id==7) {
++            capacity=chunk=3*MiB;
++            slots=16;
++            window=16;
++        }
++    }
++    // Only switch between drained batches. Preserve the ring and alignment.
++    bool observe(size_t n, uint64_t us) {
++        if (id!=7 || !n) return false;
++        volume+=n;
++        micros+=us;
++        if (volume<512*MiB) return false;
++        double rate=double(volume)*1e6/MiB/std::max<uint64_t>(micros,1);
++        volume=micros=0;
++        low=rate<420 ? low+1 : 0;
++        high=rate>650 ? high+1 : 0;
++        if ((!reduced && low>=2) || (reduced && high>=3)) {
++            reduced=!reduced;
++            window=reduced ? 4 : 16;
++            chunk=capacity;
++            low=high=0;
++            ++changes;
++            return true;
++        }
++        return false;
++    }
++};
