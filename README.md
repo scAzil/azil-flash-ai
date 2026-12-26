@@ -60,4 +60,8 @@ Push-Location ../local
 Pop-Location
 ~~~
 
-Use a dedicated shell. The harness sets AZIL_PACKED to 0 for A and 1 for B. It writes local routing traces and prints token IDs. Keep these files private. The original calibration data and model are excluded. See [attribution and scope](NOTICE.md).
+Use a dedicated shell. The harness sets AZIL_PACKED to 0 for A and 1 for B. It writes local routing traces and prints token IDs. Keep these files private. The original calibration data and model are excluded.
+
+## License
+
+Original AZiL contributions are distributed under the [MIT License](LICENSE). Portions of the patches and tests come from llama.cpp and retain the [original MIT notice](LICENSES/llama.cpp-MIT.txt). Model weights and external dependencies are governed by their own licenses. See [NOTICE.md](NOTICE.md) for attribution and scope.

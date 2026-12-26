@@ -60,4 +60,8 @@ Push-Location ../local
 Pop-Location
 ~~~
 
-Deney için ayrı bir terminal oturumu kullanın. Araç A için AZIL_PACKED değerini 0, B için 1 yapar. Yerel uzman izleri oluşturur ve token kimliklerini ekrana basar. Bu kayıtları gizli tutun. Kalibrasyon verileri ve model depoya dahil edilmedi. [Lisans ve atıf kapsamı](NOTICE.md).
+Deney için ayrı bir terminal oturumu kullanın. Araç A için AZIL_PACKED değerini 0, B için 1 yapar. Yerel uzman izleri oluşturur ve token kimliklerini ekrana basar. Bu kayıtları gizli tutun. Kalibrasyon verileri ve model depoya dahil edilmedi.
+
+## Lisans
+
+AZiL’in özgün katkıları [MIT Lisansı](LICENSE) kapsamında dağıtılır. Yama ve testlerin llama.cpp’den alınan bölümleri için [özgün MIT bildirimi](LICENSES/llama.cpp-MIT.txt) korunmuştur. Model ağırlıkları ve harici bağımlılıklar kendi lisanslarına tabidir. Atıflar ve lisans kapsamı için [NOTICE.md](NOTICE.md) dosyasına bakın.
