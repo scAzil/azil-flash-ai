@@ -1,0 +1,20 @@
+# Deny by default. Review every addition to this list.
+*
+!/.gitignore
+!/README.md
+!/README.tr.md
+!/NOTICE.md
+!/LICENSES/
+!/LICENSES/llama.cpp-MIT.txt
+!/patches/
+!/patches/01-expert-cache.patch
+!/patches/02-packed-cache.patch
+!/src/
+!/src/benchmark.cpp
+!/tests/
+!/tests/cache.cpp
+!/tests/test_profile.py
+!/tools/
+!/tools/make_profile.py
+!/benchmarks/
+!/benchmarks/summary.json

@@ -1,0 +1,337 @@
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -22,6 +22,7 @@
+ #include <cstring>
+ #include <fstream>
+ #include <mutex>
++#include <limits>
+ #include <sstream>
+ #include <stdexcept>
+ #include <thread>
+@@ -770,6 +771,38 @@
+         }
+     }
+ 
++    std::map<uintptr_t, uintptr_t> azil_hot;
++    size_t azil_saved = 0;
++    // Split even merged fills at registration boundaries, including warmup.
++    void dispatch(ggml_backend_t backend, const std::vector<range> & ranges) {
++        if (azil_hot.empty()) {
++            upload(backend, ranges);
++            return;
++        }
++        std::vector<range> cold;
++        for (const range & r : ranges) {
++            uintptr_t pos = (uintptr_t) r.src;
++            const uintptr_t end = pos + r.size;
++            while (pos < end) {
++                const auto next = azil_hot.upper_bound(pos);
++                const bool hit = next != azil_hot.begin() && pos < std::prev(next)->second;
++                const uintptr_t stop = hit ? std::min(end, std::prev(next)->second) :
++                        (next == azil_hot.end() ? end : std::min(end, next->first));
++                const size_t off = r.offs + (pos - (uintptr_t) r.src);
++                if (hit) {
++                    ggml_backend_tensor_set_async(backend, r.dst, (const void *) pos, off, stop-pos);
++                    azil_saved += stop-pos;
++                } else {
++                    cold.push_back({ r.dst, off, (const uint8_t *) pos, stop-pos });
++                }
++                pos = stop;
++            }
++        }
++        if (!cold.empty()) {
++            upload(backend, cold);
++        }
++    }
++
+     // the ranges outside of the mappings with direct I/O are uploaded from their source
+     void upload(ggml_backend_t backend, const std::vector<range> & ranges) {
+         const auto it = stages.find(backend);
+@@ -865,6 +898,7 @@
+     struct table_t {
+         std::mutex mutex;
+         std::map<std::pair<ggml_backend_reg_t, void *>, entry> entries;
++        bool azil_exclusive = false;
+         size_t total_bytes = 0;
+     };
+ 
+@@ -876,6 +910,7 @@
+     std::vector<std::pair<ggml_backend_reg_t, void *>> handles;
+     std::unordered_set<const void *> ptrs;
+ 
++    std::map<uintptr_t, uintptr_t> azil_hot;
+     moe_cache_pins() = default;
+     moe_cache_pins(const moe_cache_pins &) = delete;
+     moe_cache_pins & operator=(const moe_cache_pins &) = delete;
+@@ -886,6 +921,9 @@
+         }
+         table_t & t = table();
+         std::lock_guard<std::mutex> lock(t.mutex);
++        if (!azil_hot.empty()) {
++            t.azil_exclusive = false;
++        }
+         for (const auto & key : handles) {
+             const auto it = t.entries.find(key);
+             if (it != t.entries.end() && --it->second.refs == 0) {
+@@ -906,7 +944,7 @@
+ 
+     // with -lm auto (unless --no-host), page-lock the mmap'd data of these weights in place for faster uploads, up to half of the RAM minus 4 GiB (divided among GPUs on Windows)
+     // returns the bytes newly pinned by this call
+-    size_t pin(const llama_model & model, ggml_backend_reg_t reg, const std::vector<const ggml_tensor *> & weights, const std::vector<llama_model::mapping> & mappings) {
++    size_t pin(const llama_model & model, ggml_backend_reg_t reg, const std::vector<const ggml_tensor *> & weights, const std::vector<llama_model::mapping> & mappings, const std::unordered_map<void *, int32_t> & azil_layer_by_ptr) {
+         // -lm mmap and --no-host keep the weights pageable
+         if (model.load_mode() != LLAMA_LOAD_MODE_AUTO || model.no_host() || mappings.empty()) {
+             return 0;
+@@ -920,6 +958,11 @@
+ 
+         table_t & tab = table();
+         std::lock_guard<std::mutex> lock(tab.mutex);
++
++        // Partial registrations cannot be reused as whole tensor registrations.
++        if (tab.azil_exclusive) {
++            return 0;
++        }
+ 
+         // reuse ranges already pinned by another context, collect unpinned weights in the file mappings
+         std::map<void *, size_t> ranges;
+@@ -974,12 +1017,148 @@
+         }
+ #endif
+         const size_t rem_free = ram_free > margin ? ram_free - margin : 0;
+-        const size_t rem      = std::min(budget > tab.total_bytes ? budget - tab.total_bytes : 0, rem_free);
++        size_t rem = std::min(budget > tab.total_bytes ? budget - tab.total_bytes : 0, rem_free);
++
++        // AZiL benchmark guard: an optional cap may only REDUCE the stock
++        // process-wide pin budget. Existing registrations are never revoked.
++        const char * azil_cap = std::getenv("AZIL_MOE_PIN_MAX_MIB");
++        if (azil_cap && *azil_cap) {
++            std::istringstream token(azil_cap);
++            int64_t cap_mib = -1;
++            bool valid = bool(token >> cap_mib);
++            token >> std::ws;
++            constexpr size_t mib = 1024ull * 1024;
++            valid = valid && token.eof() && cap_mib >= 0 &&
++                (uint64_t) cap_mib <= std::numeric_limits<size_t>::max() / mib;
++            if (valid) {
++                const size_t cap = (size_t) cap_mib * mib;
++                const size_t remaining = cap > tab.total_bytes ? cap - tab.total_bytes : 0;
++                rem = std::min(rem, remaining);
++                LLAMA_LOG_INFO("AZiL: RAM pin cap %lld MiB; remaining budget %.2f MiB\n",
++                    (long long) cap_mib, rem/1024.0/1024.0);
++            } else {
++                LLAMA_LOG_WARN("AZiL: invalid RAM pin cap; keeping stock budget\n");
++            }
++        }
++
++        // Local v0.2 experiment: single device, 43 x 256 experts, three equal weights.
++        // Each hot run is one DMA registration. Never publish a partial profile.
++        const char * profile = std::getenv("AZIL_EXPERT_PROFILE");
++        if (profile && *profile && tab.entries.empty() && model.devices.size() == 1) {
++            constexpr size_t stride = 2752512;
++            constexpr size_t bytes = 1024ull * 3 * stride;
++            std::array<bool, 43*256> hot = {};
++            std::array<int, 43> counts = {};
++            std::ifstream input(profile);
++            bool valid = rem >= bytes && ranges.size() == 43*3 && input.good();
++            for (int i = 0; valid && i < 1024; ++i) {
++                int id = -1;
++                valid = bool(input >> id) && id >= 0 && id < (int) hot.size() && !hot[id];
++                if (valid) {
++                    hot[id] = true;
++                }
++            }
++            input >> std::ws;
++            valid = valid && input.eof();
++            std::vector<std::pair<void *, size_t>> runs;
++            for (const auto * w : weights) {
++                if (!valid || !w || !ranges.count(w->data) || !azil_layer_by_ptr.count(w->data) ||
++                        w->ne[2] != 256 || w->nb[2] != stride || ranges.at(w->data) != stride*256) {
++                    valid = false;
++                    break;
++                }
++                const int il = azil_layer_by_ptr.at(w->data);
++                if (il < 0 || il >= 43 || ++counts[il] > 3) {
++                    valid = false;
++                    break;
++                }
++                for (int e = 0; e < 256;) {
++                    if (!hot[il*256+e]) {
++                        ++e;
++                        continue;
++                    }
++                    const int first = e;
++                    while (e < 256 && hot[il*256+e]) {
++                        ++e;
++                    }
++                    runs.emplace_back((uint8_t *) w->data + first*stride, (e-first)*stride);
++                }
++            }
++            valid = valid && std::all_of(counts.begin(), counts.end(), [](int n) { return n == 3; });
++            size_t registered = 0;
++            if (valid) {
++                handles.reserve(runs.size());
++                for (auto & r : runs) {
++                    if (!pin_fn(r.first, r.second)) {
++                        valid = false;
++                        break;
++                    }
++                    ++registered;
++                }
++            }
++            if (valid) {
++                for (auto & r : runs) {
++                    const auto key = std::make_pair(reg, r.first);
++                    tab.entries.emplace(key, entry{ r.second, 1, unpin_fn });
++                    handles.push_back(key);
++                    azil_hot.emplace((uintptr_t) r.first, (uintptr_t) r.first + r.second);
++                }
++                tab.total_bytes += bytes;
++                tab.azil_exclusive = true;
++                LLAMA_LOG_INFO("AZiL v0.2: pinned 8064.00 of 86688.00 MiB, 1024 experts in %zu runs\n", runs.size());
++                return bytes;
++            }
++            while (registered > 0) {
++                unpin_fn(runs[--registered].first);
++            }
++            LLAMA_LOG_WARN("AZiL v0.2: invalid profile, layout, budget or pin failure; using stock order\n");
++        }
+ 
+         // each weight is pinned exactly, because a copy that starts in a pinned range must end in it
+         // a copy that starts outside, e.g. of the scales stored next to a weight, stays a pageable copy
++        // AZiL experimental: rank whole expert tensors using a caller-supplied layer profile.
++        // No profile (or a malformed profile) preserves the original file-address order.
++        // The stock pin budget, CUDA registration, locking and fallback are unchanged.
++        std::vector<std::pair<void *, size_t>> ordered_ranges(ranges.begin(), ranges.end());
++        std::unordered_map<int32_t, size_t> azil_rank;
++        const char * azil_env = std::getenv("AZIL_MOE_PIN_LAYER_ORDER");
++        if (azil_env && *azil_env) {
++            std::istringstream input(azil_env);
++            std::string item;
++            bool valid = true;
++            while (std::getline(input, item, ',')) {
++                std::istringstream token(item);
++                int32_t il = -1;
++                if (!(token >> il) || il < 0) {
++                    valid = false;
++                    break;
++                }
++                token >> std::ws;
++                if (!token.eof() || !azil_rank.emplace(il, azil_rank.size()).second) {
++                    valid = false;
++                    break;
++                }
++            }
++            if (!valid || azil_rank.empty()) {
++                azil_rank.clear();
++                LLAMA_LOG_WARN("AZiL: invalid layer profile, keeping stock pin order\n");
++            } else {
++                auto priority = [&](void * ptr) -> size_t {
++                    const auto layer = azil_layer_by_ptr.find(ptr);
++                    if (layer == azil_layer_by_ptr.end()) {
++                        return azil_rank.size();
++                    }
++                    const auto rank = azil_rank.find(layer->second);
++                    return rank == azil_rank.end() ? azil_rank.size() : rank->second;
++                };
++                std::stable_sort(ordered_ranges.begin(), ordered_ranges.end(),
++                    [&](const auto & a, const auto & b) { return priority(a.first) < priority(b.first); });
++                LLAMA_LOG_INFO("AZiL: enabled layer-priority pinning (%zu ranked layers)\n", azil_rank.size());
++            }
++        }
++        std::map<int32_t, size_t> azil_pinned_layers;
+         size_t n_pinned = 0;
+-        for (const auto & [ptr, size] : ranges) {
++        for (const auto & [ptr, size] : ordered_ranges) {
+             if (size > rem - n_pinned || !pin_fn(ptr, size)) {
+                 break;
+             }
+@@ -991,8 +1170,17 @@
+             handles.push_back(key);
+             ptrs.insert(ptr);
+             n_pinned += size;
++            if (!azil_rank.empty()) {
++                const auto it = azil_layer_by_ptr.find(ptr);
++                if (it != azil_layer_by_ptr.end()) {
++                    azil_pinned_layers[it->second] += size;
++                }
++            }
+         }
+         tab.total_bytes += n_pinned;
++        for (const auto & [il, bytes_pinned] : azil_pinned_layers) {
++            LLAMA_LOG_INFO("AZiL: pinned layer %d: %.2f MiB\n", il, bytes_pinned/1024.0/1024.0);
++        }
+ 
+         // nothing is logged when nothing is pinned: registration is disabled or failed, or the first weight is over the budget
+         if (n_pinned == n_bytes) {
+@@ -1568,6 +1756,7 @@
+ 
+             // pin the mmap'd host experts that fit in the pin budget so their uploads use fast DMA
+             std::map<ggml_backend_reg_t, std::vector<const ggml_tensor *>> reg_experts;
++            std::unordered_map<void *, int32_t> azil_layer_by_ptr;
+             for (const group & g : groups) {
+                 if (g.n_slots == 0 || !g.host) {
+                     continue;
+@@ -1576,12 +1765,17 @@
+                 auto & experts = reg_experts[reg];
+                 for (int32_t il : g.layers) {
+                     experts.insert(experts.end(), layers[il].experts.begin(), layers[il].experts.end());
++                    for (const auto * tensor : layers[il].experts) {
++                        if (tensor && tensor->data) {
++                            azil_layer_by_ptr.emplace(tensor->data, il);
++                        }
++                    }
+                 }
+             }
+             const size_t mem_before = llama_moe_cache_mem_available();
+             size_t newly_pinned = 0;
+             for (const auto & [reg, experts] : reg_experts) {
+-                newly_pinned += pins.pin(model, reg, experts, mappings);
++                newly_pinned += pins.pin(model, reg, experts, mappings, azil_layer_by_ptr);
+             }
+ 
+             // when the unpinned mmap'd experts do not fit in the remaining page cache, read them with direct I/O
+@@ -1627,6 +1821,7 @@
+                         }
+                     }
+                     reader = std::make_unique<moe_cache_reader>(model, cache_backends);
++                    reader->azil_hot = pins.azil_hot;
+                     if (reader->stages.empty()) {
+                         reader.reset();
+                     }
+@@ -2560,7 +2755,7 @@
+         }
+ 
+         if (!uploads.empty()) {
+-            reader->upload(backend, uploads);
++            reader->dispatch(backend, uploads);
+             uploads.clear();
+         }
+ 
+@@ -2894,7 +3089,7 @@
+                     read_upload(w, 0, bank, (size_t) slot*expert_size, (size_t) count*expert_size);
+                 } else if (use_reader) {
+                     uploads.push_back({ bank, (size_t) slot*expert_size, (const uint8_t *) w->data, (size_t) count*expert_size });
+-                    reader->upload(backend, uploads);
++                    reader->dispatch(backend, uploads);
+                     uploads.clear();
+                 } else {
+                     ggml_backend_tensor_set_async(backend, bank, w->data, (size_t) slot*expert_size, (size_t) count*expert_size);
+@@ -2982,6 +3177,9 @@
+             LLAMA_LOG_INFO("llama_moe_cache: large batches: %zu experts copied from the cache, %.2f MiB\n", stats_copy.hits, stats_copy.bytes/1024.0/1024.0);
+         }
+         if (reader) {
++            if (!reader->azil_hot.empty()) {
++                LLAMA_LOG_INFO("AZiL v0.2: RAM served %.2f MiB\n", reader->azil_saved/1048576.0);
++            }
+             LLAMA_LOG_INFO("llama_moe_cache: direct I/O: %.2f MiB read%s\n", reader->bytes/1024.0/1024.0, reader->ok ? "" : ", disabled after a failed read");
+         }
+         for (const device & d : devices) {
+@@ -3257,7 +3455,7 @@
+ 
+ void llama_moe_cache::flush_uploads(ggml_backend_t backend) {
+     if (!pimpl->uploads.empty()) {
+-        pimpl->reader->upload(backend, pimpl->uploads);
++        pimpl->reader->dispatch(backend, pimpl->uploads);
+         pimpl->uploads.clear();
+     }
+ }

@@ -1,0 +1,194 @@
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -537,6 +537,7 @@
+         size_t          offs; // in dst
+         const uint8_t * src;  // in a mapping
+         size_t          size;
++        uint8_t * save = nullptr;
+     };
+ 
+     static constexpr int32_t n_threads = 8;
+@@ -570,6 +571,7 @@
+         const uint8_t * src;
+         size_t          skew;   // of src in buf
+         size_t          n;      // bytes uploaded
++        uint8_t * save;
+     };
+ 
+     struct slot {
+@@ -773,8 +775,86 @@
+ 
+     std::map<uintptr_t, uintptr_t> azil_hot;
+     size_t azil_saved = 0;
++    // v0.3: immutable tensor slices packed in first-use order. Each slab
++    // holds 96 slices. Copy only bytes already read into direct-I/O slots.
++    static constexpr size_t slice = 2752512;
++    static constexpr size_t per_slab = 96;
++    bool packed = false;
++    bool alloc_failed = false;
++    std::vector<ggml_backend_buffer_ptr> slabs;
++    std::unordered_map<uintptr_t, uint8_t *> ready;
++    size_t reserved = 0;
++
++    uint8_t * reserve_slice(ggml_backend_t backend) {
++        if (alloc_failed || reserved >= 3072) {
++            return nullptr;
++        }
++        if (reserved % per_slab == 0) {
++            auto type = ggml_backend_dev_host_buffer_type(ggml_backend_get_device(backend));
++            ggml_backend_buffer_ptr buf(type ? ggml_backend_buft_alloc_buffer(type, slice*per_slab) : nullptr);
++            if (!buf || ggml_backend_buffer_get_type(buf.get()) != type || !ggml_backend_buffer_get_base(buf.get())) {
++                alloc_failed = true;
++                LLAMA_LOG_WARN("AZiL v0.3: allocation failed; remaining slices stay on direct I/O\n");
++                return nullptr;
++            }
++            slabs.push_back(std::move(buf));
++        }
++        auto base = (uint8_t *) ggml_backend_buffer_get_base(slabs.back().get());
++        return base + (reserved++ % per_slab)*slice;
++    }
++
++    void packed_upload(ggml_backend_t backend, const std::vector<range> & ranges) {
++        if (!ok || !stages.count(backend)) {
++            upload(backend, ranges);
++            return;
++        }
++        std::vector<range> pending;
++        for (const range & r : ranges) {
++            uintptr_t pos = (uintptr_t) r.src;
++            const uintptr_t end = pos + r.size;
++            while (pos < end) {
++                const auto next = azil_hot.upper_bound(pos);
++                const bool hot = next != azil_hot.begin() && pos < std::prev(next)->second;
++                uintptr_t stop = next == azil_hot.end() ? end : std::min(end, next->first);
++                const size_t offset = r.offs + (pos - (uintptr_t) r.src);
++                uint8_t * save = nullptr;
++                if (hot) {
++                    const uintptr_t base = pos - (pos - std::prev(next)->first) % slice;
++                    stop = std::min(end, base + slice);
++                    auto it = ready.find(base);
++                    if (it != ready.end()) {
++                        ggml_backend_tensor_set_async(backend, r.dst, it->second + (pos-base), offset, stop-pos);
++                        azil_saved += stop-pos;
++                        pos = stop;
++                        continue;
++                    }
++                    if (pos == base && stop-pos == slice && find((const uint8_t *)pos, slice)) {
++                        save = reserve_slice(backend);
++                    }
++                }
++                pending.push_back({r.dst, offset, (const uint8_t *)pos, stop-pos, save});
++                pos = stop;
++            }
++        }
++        if (!pending.empty()) {
++            upload(backend, pending);
++            // Never publish a partially filled slice after a read failure.
++            if (ok) {
++                for (const range & r : pending) {
++                    if (r.save) {
++                        ready.emplace((uintptr_t)r.src, r.save);
++                    }
++                }
++            }
++        }
++    }
++
+     // Split even merged fills at registration boundaries, including warmup.
+     void dispatch(ggml_backend_t backend, const std::vector<range> & ranges) {
++        if (packed) {
++            packed_upload(backend, ranges);
++            return;
++        }
+         if (azil_hot.empty()) {
+             upload(backend, ranges);
+             return;
+@@ -828,7 +908,7 @@
+                 const size_t n      = std::min(r.size - done, slot_size - skew);
+                 const size_t n_read = GGML_PAD(skew + n, f->align);
+                 const size_t start  = offs - skew;
+-                pieces.push_back({ f->fd, start, n_read, std::min(n_read, f->size - start), f->align, nullptr, r.dst, r.offs + done, r.src + done, skew, n });
++                pieces.push_back({ f->fd, start, n_read, std::min(n_read, f->size - start), f->align, nullptr, r.dst, r.offs + done, r.src + done, skew, n, r.save ? r.save + done : nullptr });
+                 done += n;
+             }
+         }
+@@ -870,6 +950,9 @@
+                 }
+             }
+             if (p.buf != nullptr && state[i] == 1) {
++                if (p.save) {
++                    memcpy(p.save, p.buf + p.skew, p.n);
++                }
+                 ggml_backend_tensor_set_async(backend, p.dst, p.buf + p.skew, p.dst_offs, p.n);
+                 slot & s = st.slots[(st.next + i) % st.slots.size()];
+                 if (s.event) {
+@@ -911,17 +994,19 @@
+     std::unordered_set<const void *> ptrs;
+ 
+     std::map<uintptr_t, uintptr_t> azil_hot;
++    size_t azil_budget = 0;
+     moe_cache_pins() = default;
+     moe_cache_pins(const moe_cache_pins &) = delete;
+     moe_cache_pins & operator=(const moe_cache_pins &) = delete;
+ 
+     ~moe_cache_pins() {
+-        if (handles.empty()) {
++        if (handles.empty() && !azil_budget) {
+             return;
+         }
+         table_t & t = table();
+         std::lock_guard<std::mutex> lock(t.mutex);
+         if (!azil_hot.empty()) {
++            t.total_bytes -= azil_budget;
+             t.azil_exclusive = false;
+         }
+         for (const auto & key : handles) {
+@@ -1085,6 +1170,17 @@
+                 }
+             }
+             valid = valid && std::all_of(counts.begin(), counts.end(), [](int n) { return n == 3; });
++            const char * policy = std::getenv("AZIL_PACKED");
++            if (valid && policy && strcmp(policy, "1") == 0) {
++                for (const auto & r : runs) {
++                    azil_hot.emplace((uintptr_t)r.first, (uintptr_t)r.first+r.second);
++                }
++                azil_budget = bytes;
++                tab.total_bytes += bytes;
++                tab.azil_exclusive = true;
++                LLAMA_LOG_INFO("AZiL v0.3: lazy 1024 experts, limit 32 x 252 MiB, 0 mmap registrations\n");
++                return 0;
++            }
+             size_t registered = 0;
+             if (valid) {
+                 handles.reserve(runs.size());
+@@ -1355,9 +1451,9 @@
+         std::atomic<bool>   failed{false};
+     } hp;
+ 
++    moe_cache_pins pins;
+     std::unique_ptr<moe_cache_reader> reader;
+     std::vector<moe_cache_reader::range> uploads;
+-    moe_cache_pins pins;
+     std::vector<uint8_t> staging; // see read_upload
+ 
+     // LLAMA_MOE_CACHE_TRACE: the selected experts of each slot lookup, for a simulator of the cache
+@@ -1822,6 +1918,7 @@
+                     }
+                     reader = std::make_unique<moe_cache_reader>(model, cache_backends);
+                     reader->azil_hot = pins.azil_hot;
++                    reader->packed = pins.azil_budget != 0;
+                     if (reader->stages.empty()) {
+                         reader.reset();
+                     }
+@@ -3177,7 +3274,10 @@
+             LLAMA_LOG_INFO("llama_moe_cache: large batches: %zu experts copied from the cache, %.2f MiB\n", stats_copy.hits, stats_copy.bytes/1024.0/1024.0);
+         }
+         if (reader) {
+-            if (!reader->azil_hot.empty()) {
++            if (reader->packed) {
++                LLAMA_LOG_INFO("AZiL v0.3: slabs=%zu slices=%zu RAM served %.2f MiB\n",
++                    reader->slabs.size(), reader->ready.size(), reader->azil_saved/1048576.0);
++            } else if (!reader->azil_hot.empty()) {
+                 LLAMA_LOG_INFO("AZiL v0.2: RAM served %.2f MiB\n", reader->azil_saved/1048576.0);
+             }
+             LLAMA_LOG_INFO("llama_moe_cache: direct I/O: %.2f MiB read%s\n", reader->bytes/1024.0/1024.0, reader->ok ? "" : ", disabled after a failed read");
