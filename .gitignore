@@ -54,3 +54,6 @@
 !/benchmarks/prefix.json
 !/tools/check_candidate.py
 !/benchmarks/candidate_design.json
+!/benchmarks/io.json
+!/benchmarks/probe_results.json
+!/benchmarks/reader_design.json

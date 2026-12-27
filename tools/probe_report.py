@@ -35,6 +35,9 @@ def probes(d,api):
         t,ref=pair if job else single
         assert all(len(a)==len(b) for a,b in zip(ref,timeline))
         diff=sum(x!=y for a,b in zip(ref,timeline) for x,y in zip(a,b))
+        sets=sum(set(x)!=set(y) for a,b in zip(ref,timeline) for x,y in zip(a,b))
+        extra['sets_differ']=sets
+        extra['tokens_differ']=sum(x!=y for a,b in zip(t,tok) for x,y in zip(a.split(),b.split()))
         for _,_,s in ev:
             if s.startswith('LAYER'):
                 l,n,h,c=map(int,s.split()[1:])
