@@ -32,3 +32,10 @@
 !/tools/tier.py
 !/benchmarks/tier.json
 !/tests/test_tier.py
+!/tools/aggregate.py
+!/tools/check_prefix.py
+!/src/prefix.cpp
+!/src/prefix.hpp
+!/src/workload.hpp
+!/tests/prefix.cpp
+!/benchmarks/prefix_design.json

@@ -48,4 +48,4 @@ if __name__=='__main__':
     out=Path(sys.argv[3])
     out.mkdir()
     for i,v in enumerate(config['order']):
-        run(out/f'{i:02}-{v}',v,Path('ref.exe').resolve(),model,[v])
+        run(out/f'{i:02}-{v}',v,Path(config.get('exe','ref.exe')).resolve(),model,[config.get('arms',v)])
