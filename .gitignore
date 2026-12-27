@@ -26,3 +26,6 @@
 !/tools/admission.py
 !/benchmarks/v07.json
 !/tools/check_ab.py
+!/src/reference.cpp
+!/tools/run_lab.py
+!/benchmarks/design.json
