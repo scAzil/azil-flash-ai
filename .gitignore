@@ -29,3 +29,6 @@
 !/src/reference.cpp
 !/tools/run_lab.py
 !/benchmarks/design.json
+!/tools/tier.py
+!/benchmarks/tier.json
+!/tests/test_tier.py

@@ -1,0 +1,78 @@
+[
+  {
+    "requested": 58050,
+    "unique_per_batch": 54719,
+    "gpu_misses": 24571,
+    "MIN": 12991,
+    "policies": {
+      "LRU": {
+        "reads": 21184,
+        "swaps": 20320,
+        "overlap": 0.5193
+      },
+      "LFU": {
+        "reads": 20705,
+        "swaps": 1702,
+        "overlap": 0.3519
+      },
+      "decay": {
+        "reads": 20532,
+        "swaps": 11057,
+        "overlap": 0.4738
+      },
+      "prior": {
+        "reads": 20586,
+        "swaps": 1607,
+        "overlap": 0.3514
+      },
+      "adaptive": {
+        "reads": 20237,
+        "swaps": 2909,
+        "overlap": 0.3856
+      },
+      "joint": {
+        "reads": 20401,
+        "swaps": 6524,
+        "overlap": 0.424
+      }
+    }
+  },
+  {
+    "requested": 59082,
+    "unique_per_batch": 55112,
+    "gpu_misses": 26218,
+    "MIN": 14512,
+    "policies": {
+      "LRU": {
+        "reads": 22886,
+        "swaps": 22022,
+        "overlap": 0.5275
+      },
+      "LFU": {
+        "reads": 22472,
+        "swaps": 1997,
+        "overlap": 0.344
+      },
+      "decay": {
+        "reads": 22110,
+        "swaps": 11997,
+        "overlap": 0.4693
+      },
+      "prior": {
+        "reads": 22302,
+        "swaps": 1812,
+        "overlap": 0.3323
+      },
+      "adaptive": {
+        "reads": 22114,
+        "swaps": 3520,
+        "overlap": 0.3747
+      },
+      "joint": {
+        "reads": 22379,
+        "swaps": 7547,
+        "overlap": 0.4181
+      }
+    }
+  }
+]
