@@ -4,6 +4,12 @@
 
 AZiL explores how a single GPU can run a mixture-of-experts model whose weights exceed RAM and VRAM. The patches target **llama.cpp b13709** and the tested DeepSeek V4 Flash Q2_K_S layout on Windows x64. They change how selected weights reach the GPU. Routing, quantization and model weights stay unchanged.
 
+## Research branch · v1.0 candidate
+
+[Turkish research guide](README_TR.md) · [Results](BENCHMARKS.md) · [Reproduction](RESEARCH.md)
+
+The opt-in C++ harness reuses a bounded in-memory sequence snapshot on v0.7. Repeated-prefix request pairs completed 22.01% and 27.37% sooner in two synthetic workloads, with four repetitions per arm and exact greedy outputs and logical routing. Savings came from prefill. Sustained decode speed and long-document quality require separate testing. The optional v0.8 patch, CPU observer and grouped jobs are excluded from the candidate. Neither the installed CLI nor the editor is modified.
+
 ## Expert Cache v0.7
 
 [Anonymous A/B data](benchmarks/v07.json) · [Engine patch](patches/03-demand-cache.patch) · [Benchmark](src/benchmark_v07.cpp)

@@ -1,0 +1,677 @@
+{
+  "rows": [
+    {
+      "arm": "0",
+      "pin": 12096.0,
+      "bytes": 0,
+      "build_or_compute": 10.576287,
+      "restore_or_compute": 6.192644,
+      "first_s": 13.581042,
+      "second_s": 8.40766,
+      "decode_s": 3.467104,
+      "wall": 25.685594,
+      "physical_MiB": 20476.633,
+      "direct_MiB": 20380.5,
+      "upload_MiB": 24932.25,
+      "peak_rss_MiB": 12429.66,
+      "peak_vram_MiB": 15080,
+      "cpu_pct": 12.74,
+      "gpu_pct": 33.08
+    },
+    {
+      "arm": "1",
+      "pin": 8064.0,
+      "bytes": 0,
+      "build_or_compute": 13.172327,
+      "restore_or_compute": 6.326105,
+      "first_s": 16.48168,
+      "second_s": 8.618984,
+      "decode_s": 3.7236979999999997,
+      "wall": 29.212789,
+      "physical_MiB": 29097.865,
+      "direct_MiB": 21420.0,
+      "upload_MiB": 24932.25,
+      "peak_rss_MiB": 8411.8,
+      "peak_vram_MiB": 15171,
+      "cpu_pct": 10.27,
+      "gpu_pct": 22.31
+    },
+    {
+      "arm": "6",
+      "pin": 3024,
+      "bytes": 0,
+      "build_or_compute": 7.520674,
+      "restore_or_compute": 4.377355,
+      "first_s": 10.283748,
+      "second_s": 6.569775,
+      "decode_s": 3.393873,
+      "wall": 20.481221,
+      "physical_MiB": 22683.625,
+      "direct_MiB": 22640.62,
+      "upload_MiB": 24932.25,
+      "peak_rss_MiB": 3348.09,
+      "peak_vram_MiB": 15064,
+      "cpu_pct": 9.9,
+      "gpu_pct": 22.89
+    },
+    {
+      "arm": "7",
+      "pin": 6804,
+      "bytes": 0,
+      "build_or_compute": 8.064676,
+      "restore_or_compute": 4.242243,
+      "first_s": 10.514815,
+      "second_s": 6.374169,
+      "decode_s": 3.029833,
+      "wall": 20.21671,
+      "physical_MiB": 21828.564,
+      "direct_MiB": 21669.38,
+      "upload_MiB": 24932.25,
+      "peak_rss_MiB": 7120.18,
+      "peak_vram_MiB": 15024,
+      "cpu_pct": 26.77,
+      "gpu_pct": 31.67
+    },
+    {
+      "arm": "9",
+      "pin": 6804,
+      "bytes": 12503704,
+      "build_or_compute": 7.029624,
+      "restore_or_compute": 0.007899,
+      "first_s": 9.483527,
+      "second_s": 1.248943,
+      "decode_s": 3.229346,
+      "wall": 14.185986,
+      "physical_MiB": 15451.778,
+      "direct_MiB": 15424.5,
+      "upload_MiB": 16962.75,
+      "peak_rss_MiB": 7152.96,
+      "peak_vram_MiB": 15097,
+      "cpu_pct": 13.28,
+      "gpu_pct": 20.67
+    },
+    {
+      "arm": "9",
+      "pin": 6804,
+      "bytes": 12503704,
+      "build_or_compute": 7.450231,
+      "restore_or_compute": 0.006027,
+      "first_s": 9.89561,
+      "second_s": 1.16564,
+      "decode_s": 3.070319,
+      "wall": 14.356757,
+      "physical_MiB": 15450.01,
+      "direct_MiB": 15424.5,
+      "upload_MiB": 16962.75,
+      "peak_rss_MiB": 7139.74,
+      "peak_vram_MiB": 15111,
+      "cpu_pct": 14.18,
+      "gpu_pct": 20.33
+    },
+    {
+      "arm": "7",
+      "pin": 6804,
+      "bytes": 0,
+      "build_or_compute": 7.360569,
+      "restore_or_compute": 4.419174,
+      "first_s": 9.846817,
+      "second_s": 6.314401,
+      "decode_s": 3.106606,
+      "wall": 19.496149,
+      "physical_MiB": 21736.132,
+      "direct_MiB": 21669.38,
+      "upload_MiB": 24932.25,
+      "peak_rss_MiB": 7120.42,
+      "peak_vram_MiB": 15172,
+      "cpu_pct": 16.08,
+      "gpu_pct": 23.9
+    },
+    {
+      "arm": "6",
+      "pin": 3024,
+      "bytes": 0,
+      "build_or_compute": 6.451453,
+      "restore_or_compute": 4.518718,
+      "first_s": 9.182741,
+      "second_s": 6.485469,
+      "decode_s": 3.175998,
+      "wall": 19.070837,
+      "physical_MiB": 22673.5,
+      "direct_MiB": 22640.62,
+      "upload_MiB": 24932.25,
+      "peak_rss_MiB": 3339.96,
+      "peak_vram_MiB": 14728,
+      "cpu_pct": 6.27,
+      "gpu_pct": 19.5
+    },
+    {
+      "arm": "1",
+      "pin": 8064.0,
+      "bytes": 0,
+      "build_or_compute": 10.288285,
+      "restore_or_compute": 6.572668,
+      "first_s": 13.390509,
+      "second_s": 8.947151,
+      "decode_s": 3.5552599999999996,
+      "wall": 26.203891,
+      "physical_MiB": 24669.389,
+      "direct_MiB": 21420.0,
+      "upload_MiB": 24932.25,
+      "peak_rss_MiB": 8402.12,
+      "peak_vram_MiB": 14728,
+      "cpu_pct": 7.54,
+      "gpu_pct": 25.15
+    },
+    {
+      "arm": "0",
+      "pin": 12096.0,
+      "bytes": 0,
+      "build_or_compute": 11.116963,
+      "restore_or_compute": 6.203256,
+      "first_s": 14.334424,
+      "second_s": 8.462125,
+      "decode_s": 3.3085579999999997,
+      "wall": 26.331088,
+      "physical_MiB": 24448.195,
+      "direct_MiB": 20380.5,
+      "upload_MiB": 24932.25,
+      "peak_rss_MiB": 12429.36,
+      "peak_vram_MiB": 14728,
+      "cpu_pct": 8.62,
+      "gpu_pct": 18.46
+    },
+    {
+      "arm": "9",
+      "pin": 6804,
+      "bytes": 12503704,
+      "build_or_compute": 7.775955,
+      "restore_or_compute": 0.006463,
+      "first_s": 10.178626,
+      "second_s": 1.155958,
+      "decode_s": 3.0407719999999996,
+      "wall": 14.597379,
+      "physical_MiB": 15457.786,
+      "direct_MiB": 15424.5,
+      "upload_MiB": 16962.75,
+      "peak_rss_MiB": 7151.46,
+      "peak_vram_MiB": 14728,
+      "cpu_pct": 9.11,
+      "gpu_pct": 20
+    },
+    {
+      "arm": "7",
+      "pin": 6804,
+      "bytes": 0,
+      "build_or_compute": 7.547885,
+      "restore_or_compute": 4.315401,
+      "first_s": 10.028025,
+      "second_s": 6.436189,
+      "decode_s": 3.087698,
+      "wall": 19.782231,
+      "physical_MiB": 21703.369,
+      "direct_MiB": 21669.38,
+      "upload_MiB": 24932.25,
+      "peak_rss_MiB": 7127.48,
+      "peak_vram_MiB": 14728,
+      "cpu_pct": 7.51,
+      "gpu_pct": 22.5
+    },
+    {
+      "arm": "6",
+      "pin": 3024,
+      "bytes": 0,
+      "build_or_compute": 6.997378,
+      "restore_or_compute": 4.704639,
+      "first_s": 9.68696,
+      "second_s": 6.586684,
+      "decode_s": 3.285222,
+      "wall": 19.803032,
+      "physical_MiB": 19732.66,
+      "direct_MiB": 22640.62,
+      "upload_MiB": 24932.25,
+      "peak_rss_MiB": 3340.23,
+      "peak_vram_MiB": 14728,
+      "cpu_pct": 6.76,
+      "gpu_pct": 29.1
+    },
+    {
+      "arm": "1",
+      "pin": 8064.0,
+      "bytes": 0,
+      "build_or_compute": 11.083829,
+      "restore_or_compute": 6.511199,
+      "first_s": 14.391643,
+      "second_s": 8.701065,
+      "decode_s": 3.590417,
+      "wall": 27.213334,
+      "physical_MiB": 26628.955,
+      "direct_MiB": 21420.0,
+      "upload_MiB": 24932.25,
+      "peak_rss_MiB": 8395.16,
+      "peak_vram_MiB": 14728,
+      "cpu_pct": 7.42,
+      "gpu_pct": 26.46
+    },
+    {
+      "arm": "0",
+      "pin": 12096.0,
+      "bytes": 0,
+      "build_or_compute": 9.733474,
+      "restore_or_compute": 6.238061,
+      "first_s": 12.784373,
+      "second_s": 8.485378,
+      "decode_s": 3.444941,
+      "wall": 24.937599,
+      "physical_MiB": 20410.587,
+      "direct_MiB": 20380.5,
+      "upload_MiB": 24932.25,
+      "peak_rss_MiB": 12431.61,
+      "peak_vram_MiB": 14728,
+      "cpu_pct": 8.02,
+      "gpu_pct": 23.25
+    },
+    {
+      "arm": "0",
+      "pin": 12096.0,
+      "bytes": 0,
+      "build_or_compute": 9.565435,
+      "restore_or_compute": 6.327505,
+      "first_s": 12.65103,
+      "second_s": 8.378668,
+      "decode_s": 3.40099,
+      "wall": 24.65343,
+      "physical_MiB": 20432.312,
+      "direct_MiB": 20380.5,
+      "upload_MiB": 24932.25,
+      "peak_rss_MiB": 12429.2,
+      "peak_vram_MiB": 14728,
+      "cpu_pct": 8.5,
+      "gpu_pct": 22.83
+    },
+    {
+      "arm": "1",
+      "pin": 8064.0,
+      "bytes": 0,
+      "build_or_compute": 8.962778,
+      "restore_or_compute": 6.54254,
+      "first_s": 12.172091,
+      "second_s": 8.880389,
+      "decode_s": 3.5434400000000004,
+      "wall": 24.8232,
+      "physical_MiB": 21450.578,
+      "direct_MiB": 21420.0,
+      "upload_MiB": 24932.25,
+      "peak_rss_MiB": 8395.44,
+      "peak_vram_MiB": 14730,
+      "cpu_pct": 8.68,
+      "gpu_pct": 25.42
+    },
+    {
+      "arm": "6",
+      "pin": 3024,
+      "bytes": 0,
+      "build_or_compute": 6.713445,
+      "restore_or_compute": 4.290122,
+      "first_s": 9.645346,
+      "second_s": 6.323833,
+      "decode_s": 3.306534,
+      "wall": 19.499854,
+      "physical_MiB": 22690.67,
+      "direct_MiB": 22640.62,
+      "upload_MiB": 24932.25,
+      "peak_rss_MiB": 3339.58,
+      "peak_vram_MiB": 14772,
+      "cpu_pct": 9.19,
+      "gpu_pct": 21
+    },
+    {
+      "arm": "7",
+      "pin": 6804,
+      "bytes": 0,
+      "build_or_compute": 7.456792,
+      "restore_or_compute": 4.364341,
+      "first_s": 9.89494,
+      "second_s": 6.390786,
+      "decode_s": 3.003712,
+      "wall": 19.517423,
+      "physical_MiB": 21712.952,
+      "direct_MiB": 21669.38,
+      "upload_MiB": 24932.25,
+      "peak_rss_MiB": 7129.18,
+      "peak_vram_MiB": 14727,
+      "cpu_pct": 7.67,
+      "gpu_pct": 21.56
+    },
+    {
+      "arm": "9",
+      "pin": 6804,
+      "bytes": 12503704,
+      "build_or_compute": 7.203842,
+      "restore_or_compute": 0.006575,
+      "first_s": 9.703248,
+      "second_s": 1.133298,
+      "decode_s": 2.963601,
+      "wall": 14.023162,
+      "physical_MiB": 15470.078,
+      "direct_MiB": 15424.5,
+      "upload_MiB": 16962.75,
+      "peak_rss_MiB": 7132.59,
+      "peak_vram_MiB": 14751,
+      "cpu_pct": 8.37,
+      "gpu_pct": 21
+    }
+  ],
+  "median_and_sample_sd": {
+    "0": {
+      "pin": [
+        12096.0,
+        0.0
+      ],
+      "bytes": [
+        0.0,
+        0.0
+      ],
+      "build_or_compute": [
+        10.1549,
+        0.7288
+      ],
+      "restore_or_compute": [
+        6.2207,
+        0.0612
+      ],
+      "first_s": [
+        13.1827,
+        0.7811
+      ],
+      "second_s": [
+        8.4349,
+        0.0489
+      ],
+      "decode_s": [
+        3.423,
+        0.0702
+      ],
+      "wall": [
+        25.3116,
+        0.7571
+      ],
+      "physical_MiB": [
+        20454.4725,
+        2004.3639
+      ],
+      "direct_MiB": [
+        20380.5,
+        0.0
+      ],
+      "upload_MiB": [
+        24932.25,
+        0.0
+      ],
+      "peak_rss_MiB": [
+        12429.51,
+        1.118
+      ],
+      "peak_vram_MiB": [
+        14728.0,
+        176.0
+      ],
+      "cpu_pct": [
+        8.56,
+        2.1954
+      ],
+      "gpu_pct": [
+        23.04,
+        6.1756
+      ]
+    },
+    "1": {
+      "pin": [
+        8064.0,
+        0.0
+      ],
+      "bytes": [
+        0.0,
+        0.0
+      ],
+      "build_or_compute": [
+        10.6861,
+        1.7628
+      ],
+      "restore_or_compute": [
+        6.5269,
+        0.1109
+      ],
+      "first_s": [
+        13.8911,
+        1.8237
+      ],
+      "second_s": [
+        8.7907,
+        0.1527
+      ],
+      "decode_s": [
+        3.5728,
+        0.0828
+      ],
+      "wall": [
+        26.7086,
+        1.8475
+      ],
+      "physical_MiB": [
+        25649.172,
+        3230.1206
+      ],
+      "direct_MiB": [
+        21420.0,
+        0.0
+      ],
+      "upload_MiB": [
+        24932.25,
+        0.0
+      ],
+      "peak_rss_MiB": [
+        8398.78,
+        7.807
+      ],
+      "peak_vram_MiB": [
+        14729.0,
+        221.1687
+      ],
+      "cpu_pct": [
+        8.11,
+        1.323
+      ],
+      "gpu_pct": [
+        25.285,
+        1.7755
+      ]
+    },
+    "6": {
+      "pin": [
+        3024.0,
+        0.0
+      ],
+      "bytes": [
+        0.0,
+        0.0
+      ],
+      "build_or_compute": [
+        6.8554,
+        0.4579
+      ],
+      "restore_or_compute": [
+        4.448,
+        0.1811
+      ],
+      "first_s": [
+        9.6662,
+        0.4515
+      ],
+      "second_s": [
+        6.5276,
+        0.1202
+      ],
+      "decode_s": [
+        3.2959,
+        0.0896
+      ],
+      "wall": [
+        19.6514,
+        0.5933
+      ],
+      "physical_MiB": [
+        22678.5625,
+        1474.986
+      ],
+      "direct_MiB": [
+        22640.62,
+        0.0
+      ],
+      "upload_MiB": [
+        24932.25,
+        0.0
+      ],
+      "peak_rss_MiB": [
+        3340.095,
+        4.092
+      ],
+      "peak_vram_MiB": [
+        14750.0,
+        162.0
+      ],
+      "cpu_pct": [
+        7.975,
+        1.7845
+      ],
+      "gpu_pct": [
+        21.945,
+        4.2195
+      ]
+    },
+    "7": {
+      "pin": [
+        6804.0,
+        0.0
+      ],
+      "bytes": [
+        0.0,
+        0.0
+      ],
+      "build_or_compute": [
+        7.5023,
+        0.3142
+      ],
+      "restore_or_compute": [
+        4.3399,
+        0.0751
+      ],
+      "first_s": [
+        9.9615,
+        0.3055
+      ],
+      "second_s": [
+        6.3825,
+        0.0504
+      ],
+      "decode_s": [
+        3.0588,
+        0.0482
+      ],
+      "wall": [
+        19.6498,
+        0.3353
+      ],
+      "physical_MiB": [
+        21724.542,
+        57.2175
+      ],
+      "direct_MiB": [
+        21669.38,
+        0.0
+      ],
+      "upload_MiB": [
+        24932.25,
+        0.0
+      ],
+      "peak_rss_MiB": [
+        7123.95,
+        4.6888
+      ],
+      "peak_vram_MiB": [
+        14876.0,
+        222.2782
+      ],
+      "cpu_pct": [
+        11.875,
+        9.1023
+      ],
+      "gpu_pct": [
+        23.2,
+        4.6097
+      ]
+    },
+    "9": {
+      "pin": [
+        6804.0,
+        0.0
+      ],
+      "bytes": [
+        12503704.0,
+        0.0
+      ],
+      "build_or_compute": [
+        7.327,
+        0.3238
+      ],
+      "restore_or_compute": [
+        0.0065,
+        0.0008
+      ],
+      "first_s": [
+        9.7994,
+        0.295
+      ],
+      "second_s": [
+        1.1608,
+        0.0505
+      ],
+      "decode_s": [
+        3.0555,
+        0.1117
+      ],
+      "wall": [
+        14.2714,
+        0.2456
+      ],
+      "physical_MiB": [
+        15454.782,
+        9.0756
+      ],
+      "direct_MiB": [
+        15424.5,
+        0.0
+      ],
+      "upload_MiB": [
+        16962.75,
+        0.0
+      ],
+      "peak_rss_MiB": [
+        7145.6,
+        9.7319
+      ],
+      "peak_vram_MiB": [
+        14924.0,
+        210.7311
+      ],
+      "cpu_pct": [
+        11.195,
+        2.92
+      ],
+      "gpu_pct": [
+        20.5,
+        0.4312
+      ]
+    }
+  },
+  "tokens_and_logical_routes_match": true
+}

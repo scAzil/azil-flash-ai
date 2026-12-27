@@ -4,6 +4,10 @@
 
 AZiL, ağırlıkları RAM ve VRAM kapasitesini aşan bir uzmanlar karışımı modelini tek GPU ile çalıştırırken diskten okunan veriyi azaltmayı araştırır. Yamalar Windows x64 üzerinde **llama.cpp b13709** ve DeepSeek V4 Flash Q2_K_S ağırlık düzeniyle sınandı. Uzman seçimi, kuantizasyon ve model ağırlıkları korunur.
 
+## Araştırma dalı
+
+[v1.0 adayının Türkçe kılavuzu](README_TR.md) ve [ölçüm raporu](BENCHMARKS.md) ayrı dosyalardadır. Aşağıdaki v0.7 kurulum adımları geçerliliğini korur.
+
 ## Expert Cache v0.7
 
 [Anonim A/B verisi](benchmarks/v07.json) · [Motor yaması](patches/03-demand-cache.patch) · [Deney aracı](src/benchmark_v07.cpp)

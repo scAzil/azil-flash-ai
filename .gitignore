@@ -57,3 +57,6 @@
 !/benchmarks/io.json
 !/benchmarks/probe_results.json
 !/benchmarks/reader_design.json
+!/README_TR.md
+!/BENCHMARKS.md
+!/benchmarks/candidate.json

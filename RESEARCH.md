@@ -43,3 +43,14 @@ The replay requires the upstream gguf-py dependencies. It opens both shards with
 - [neutronstar](https://github.com/giannisanni/neutronstar) also reports a 4060 Ti 16 GB in a different CPU, DDR5, quantization and runtime setup. Its speeds are not a baseline for this experiment.
 
 No code, model assets, paper figures or results were imported from those projects.
+
+## Confirmatory and reader runs
+
+Build src/prefix.cpp as both candidate.exe and reader.exe. The capped comparison requires a sibling build-azil-v01/bin/Release built from the original source with the local pin cap guard. It uses stock placement and has layer ordering disabled. Each of 0 (native), 1 (guard), 6, 7 and 9 (v0.7 plus prefix) appears four times. Arm 9 maps to Expert_v07/bin. Arms C and D compare 3 and 2 MiB in the same DLL with no prefix reuse. The engine has 16 versus 32 staging buffers in those two profiles. Window size remains 16. Do not attribute all differences to block size alone.
+
+~~~powershell
+python "$EX/tools/run_lab.py" "$EX/benchmarks/candidate_design.json" $MODEL confirm
+python "$EX/tools/check_candidate.py" confirm "$SRC/scripts/moe-cache-tune.py"
+python "$EX/tools/run_lab.py" "$EX/benchmarks/reader_design.json" $MODEL reader_runs
+python "$EX/tools/check_prefix.py" reader_runs/00-7 "$SRC/scripts/moe-cache-tune.py" --reader
+~~~
