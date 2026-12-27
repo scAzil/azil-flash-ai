@@ -39,3 +39,11 @@
 !/src/workload.hpp
 !/tests/prefix.cpp
 !/benchmarks/prefix_design.json
+!/src/observe.hpp
+!/src/probes.cpp
+!/src/batch.hpp
+!/src/read_probe.cpp
+!/tools/plan_reads.py
+!/benchmarks/probes.json
+!/patches/04-selective.patch
+!/benchmarks/v08.json
