@@ -9,12 +9,13 @@ static ids_t tokenize(const llama_vocab *v,const std::string &s){
     return ids;
 }
 static void queries(llama_context *ctx,const llama_vocab *v,char arm){
-    const bool reuse=arm=='B';
+    const bool held=arm>='0' && arm<='9';
+    const bool reuse=arm=='B'||arm=='9';
     prefix_slot cache(ctx);
-    const std::string prefix="Correct spelling only. Preserve names and punctuation.\n";
+    const std::string prefix=held?"Return only the numeric answer.\n":"Correct spelling only. Preserve names and punctuation.\n";
     auto common=tokenize(v,prefix);
     auto split=common.size();
-    for(const std::string s:{"Blu skye","A smal fox"}){
+    for(const std::string s:held?std::vector<std::string>{"7+4","9*3"}:std::vector<std::string>{"Blu skye","A smal fox"}){
         auto ids=tokenize(v,prefix+s);
         check(prefix_slot::matches(common,ids,split,1) && ids.size()+3<=llama_n_ctx(ctx),"boundary");
         auto t=Clock::now();

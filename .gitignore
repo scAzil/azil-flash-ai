@@ -52,3 +52,5 @@
 !/RESEARCH.md
 !/benchmarks/reference.json
 !/benchmarks/prefix.json
+!/tools/check_candidate.py
+!/benchmarks/candidate_design.json

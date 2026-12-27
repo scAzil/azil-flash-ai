@@ -10,9 +10,10 @@ def counter():
 def run(folder,version,exe,model,args):
     folder.mkdir()
     assert shutil.disk_usage(folder).free>5*2**30
-    lib=root/('engine-b13709' if version=='0' else 'Expert_v0'+version+'/bin')
+    lib=root/('engine-b13709' if version=='0' else 'build-azil-v01/bin/Release' if version=='1' else 'Expert_v0'+('7' if version=='9' else version)+'/bin')
     env={k:v for k,v in os.environ.items() if not k.startswith(('AZIL_','LLAMA_','GGML_'))}
     env.update(PATH=str(lib)+';'+env['PATH'],AZIL_EXPERT_PROFILE=str(root/'Expert_v07/profile.txt'),AZIL_MOE_PIN_MAX_MIB='8064',LLAMA_MOE_CACHE_DIRECT_IO='1',LLAMA_MOE_CACHE_WARMUP='0',AZIL_LIB=str(lib))
+    if version in '01':env.pop('AZIL_EXPERT_PROFILE')
     data=[]
     start=time.monotonic()
     with (folder/'log').open('w') as log,(folder/'events').open('w') as events:
