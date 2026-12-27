@@ -47,3 +47,6 @@
 !/benchmarks/probes.json
 !/patches/04-selective.patch
 !/benchmarks/v08.json
+!/tools/probe_report.py
+!/tools/read_report.py
+!/RESEARCH.md
