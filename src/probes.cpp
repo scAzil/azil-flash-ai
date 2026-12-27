@@ -93,6 +93,13 @@ int main(int argc,char **argv) try {
         if(arm=='F')shadow.report();
         llama_synchronize(ctx);
         printf("WALL %.6f\n",elapsed(start));
+        using snapshot=void(*)(uint64_t *);
+        auto fn=reinterpret_cast<snapshot>(GetProcAddress(GetModuleHandleA("llama.dll"),"az_snapshot"));
+        if(fn){
+            uint64_t x[8]={};
+            fn(x);
+            printf("PIPE %llu %llu %llu %llu %llu\n",x[0],x[1],x[5],x[6],x[7]);
+        }
         llama_free(ctx);
         printf("FREED %.6f\n",elapsed(start));
     }
