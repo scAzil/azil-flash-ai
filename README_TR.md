@@ -32,3 +32,7 @@ Matematikte değiştirilmemiş b13709 medyanı 25,31 sn, aynı 8.064 MiB RAM tav
 - Simülasyonda maliyet puanı iki izde de adaptif azaltmanın gerisinde kaldı. Geleceği bilen MIN yalnızca kuramsal sınırdır.
 - Mikrobatch ve eş zamanlı iş denemelerinde yönlendirme veya token farkları görüldü. Deneysel gözlemci hiçbir ek okuma yapmadı. Bu yöntemler adayda kapalıdır.
 - Kullanılan kaynaklar ve lisanslar [NOTICE.md](NOTICE.md) içinde listelenmiştir. Özel metinler, model, geçici durumlar ve ham izler paylaşılmaz.
+
+### Disk kararı
+
+Salt okunur denemede 2 MiB blok 3.115 MiB/sn ile en yüksek medyanı verdi. Gerçek motorda dilim sayısı aynı kalırken okuma parçası sayısı 11.018’den 22.036’ya yükseldi. Sekiz koşuda 2 MiB ayarı 32,54 sn, 3 MiB ayarı 25,85 sn medyanla tamamlandı. Aktarım tamponu sayıları da farklıydı. Mevcut 8 işçi, 16 istek ve 3 MiB profili korundu.
