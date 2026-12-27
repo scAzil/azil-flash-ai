@@ -15,6 +15,8 @@ def verify(d,api,order):
         log=logs[i+1]
         assert ev[-1][2].startswith('FREED') and log.startswith(key) and 'AZ07 demand' in log
         assert 'failed' not in log.lower()
+        if v in ('C','D'):
+            assert ('AZ06 policy=6 workers=8 window=16 chunk=2097152 slots=32' if v=='D' else 'AZ06 policy=5 workers=8 window=16 chunk=3145728 slots=16') in log
         tok=[s for _,_,s in ev if s.startswith('TOKENS')]
         q=[s.split() for _,_,s in ev if s.startswith('QUERY')]
         assert len(tok)==len(q)==2 and all(len(x.split())==5 for x in tok)
@@ -46,4 +48,4 @@ def verify(d,api,order):
     return dict(rows=rows,median_and_sample_sd=summary(rows),tokens_and_logical_routes_match=True)
 if __name__=='__main__':
     assert __debug__
-    print(json.dumps(verify(Path(sys.argv[1]),runpy.run_path(sys.argv[2]),'ABBABAAB'),indent=2))
+    print(json.dumps(verify(Path(sys.argv[1]),runpy.run_path(sys.argv[2]),'CDDCDCCD' if '--reader' in sys.argv else 'ABBABAAB'),indent=2))

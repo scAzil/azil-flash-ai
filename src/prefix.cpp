@@ -54,7 +54,7 @@ int main(int argc,char **argv) try {
         const std::string key=std::to_string(++i)+"b"+arm;
         check(_putenv_s("AZIL_PACKED","1")==0,"packed");
         check(_putenv_s("AZIL_DISK_BONUS","0")==0,"bonus");
-        check(_putenv_s("AZIL_READ_POLICY","5")==0,"read");
+        check(_putenv_s("AZIL_READ_POLICY",arm=='D'?"6":"5")==0,"read");
         check(_putenv_s("AZIL_DYNAMIC",arm=='6'?"0":"1")==0,"dynamic");
         check(_putenv_s("AZIL_MEMORY_MODE",std::string(1,arm).c_str())==0,"memory");
         check(_putenv_s("LLAMA_MOE_CACHE_TRACE",(key+".trace").c_str())==0,"trace");
