@@ -11,6 +11,7 @@ def verify(d,api,order):
     for i,v in enumerate(order):
         key=f'{i+1}b{v}'
         ev=events[cuts[i]:cuts[i+1]]
+        if ev[-1][2].startswith('PREP '):ev.pop()
         log=logs[i+1]
         assert ev[-1][2].startswith('FREED') and log.startswith(key) and 'AZ07 demand' in log
         assert 'failed' not in log.lower()

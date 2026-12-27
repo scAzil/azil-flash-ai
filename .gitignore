@@ -50,3 +50,5 @@
 !/tools/probe_report.py
 !/tools/read_report.py
 !/RESEARCH.md
+!/benchmarks/reference.json
+!/benchmarks/prefix.json
