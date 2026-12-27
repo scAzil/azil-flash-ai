@@ -66,7 +66,7 @@ int main(int argc,char **argv) try {
     check(model!=nullptr,"model load");
     printf("MODEL %.6f\n",elapsed(t));
     auto cp=llama_context_default_params();
-    cp.n_ctx=1024; cp.n_batch=32; cp.n_ubatch=8; cp.n_seq_max=1;
+    cp.n_ctx=1024; cp.n_batch=64; cp.n_ubatch=8; cp.n_seq_max=1;
     cp.n_threads=cp.n_threads_batch=6;
     cp.moe_cache_size=6278ull*1024*1024;
     cp.moe_cache_cpu_share=0;
