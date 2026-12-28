@@ -1,5 +1,7 @@
 # AZiL Flash AI
 
+[AZiL project portfolio](https://github.com/scAzil/azil-assets/blob/main/PORTFOLIO.md) · [Website](https://sbncifci.tr.gg/)
+
 [English](README.md) · [Türkçe](README.tr.md)
 
 AZiL explores how a single GPU can run a mixture-of-experts model whose weights exceed RAM and VRAM. The patches target **llama.cpp b13709** and the tested DeepSeek V4 Flash Q2_K_S layout on Windows x64. They change how selected weights reach the GPU. Routing, quantization and model weights stay unchanged.
